@@ -11,7 +11,7 @@ class ProgramOptions:
         "generic": GenericReceiptParser
     }
 
-    store: typing.Optional[str]
+    store: str
     file_path: str
     output_format: str
     output_file: typing.Optional[str] = None
