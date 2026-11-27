@@ -33,6 +33,8 @@ export class ReceiptApiError extends Error {
 }
 
 function getCookie(name: string) {
+  if (typeof document === "undefined") return undefined;
+
   return document.cookie
     .split("; ")
     .find((cookie) => cookie.startsWith(`${name}=`))
@@ -60,6 +62,77 @@ function normalizeResponse(
     items,
     total: response.total ?? items.reduce((sum, item) => sum + item.price, 0),
   };
+}
+
+export class AuthApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = "AuthApiError";
+  }
+}
+
+async function submitAuthRequest(
+  endpoint: string,
+  values: Record<string, string>,
+) {
+  let csrfToken = getCsrfToken();
+  if (!csrfToken) {
+    const csrfResponse = await fetch("/api/csrf/", {
+      credentials: "same-origin",
+    });
+    if (!csrfResponse.ok) {
+      throw new AuthApiError("Could not initialize authentication.");
+    }
+    csrfToken = getCsrfToken();
+  }
+
+  if (!csrfToken) {
+    throw new AuthApiError("Could not initialize authentication.");
+  }
+
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    formData.append(key, value);
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body: formData,
+    credentials: "same-origin",
+    headers: { "X-CSRFToken": csrfToken },
+  });
+
+  let data: { detail?: unknown; error?: unknown };
+  try {
+    data = (await response.json()) as { detail?: unknown; error?: unknown };
+  } catch {
+    throw new AuthApiError("The authentication service returned an invalid response.");
+  }
+
+  if (!response.ok) {
+    throw new AuthApiError(
+      typeof data.error === "string"
+        ? data.error
+        : "The authentication request failed. Please try again.",
+      response.status,
+    );
+  }
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  await submitAuthRequest("/api/auth/", { email, password });
+}
+
+export async function register(
+  name: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  await submitAuthRequest("/api/register/", { name, email, password });
+}
+
+export async function getUserOverview() {
+  return await fetch('/api/overview/', {method: 'GET'});
 }
 
 /**

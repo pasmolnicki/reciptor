@@ -16,10 +16,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from reciptor.views import csrf_token, parse_receipt
+from reciptor.views import csrf_token, parse_receipt, get_user_overview, auth, deauth, register_user
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/csrf/', csrf_token, name='csrf-token'),
     path('api/receipts/parse/', parse_receipt, name='parse-receipt'),
+    path('api/overview/', get_user_overview, name='get-user-overview'),
+    path('api/auth/', auth, name='auth'),
+    path('api/register/', register_user, name='register'),
+    path('api/deauth/', deauth, name='deauth')
 ]
