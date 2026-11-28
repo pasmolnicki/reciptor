@@ -8,6 +8,14 @@ from decimal import Decimal
 
 class Group(models.Model):
     name = models.CharField(max_length=100)
+    group_code = models.CharField(max_length=10, unique=True)
+    admin = models.ForeignKey(
+        "User",
+        models.SET_NULL,
+        related_name="admin_groups",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
@@ -107,7 +115,6 @@ class Receipt(models.Model):
         default=Status.PARSING,
     )
     raw_ocr_text = models.TextField(blank=True)
-    ocr_data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -147,26 +154,6 @@ class ReceiptItem(models.Model):
         validators=[MinValueValidator(0)],
     )
     position = models.PositiveIntegerField(default=0)
-    source_name = models.CharField(max_length=255, blank=True)
-    source_quantity = models.DecimalField(
-        max_digits=10,
-        decimal_places=3,
-        null=True,
-        blank=True,
-    )
-    source_unit_price = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        null=True,
-        blank=True,
-    )
-    source_line_total = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        null=True,
-        blank=True,
-    )
-    raw_ocr_data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -187,11 +174,6 @@ class ReceiptPayment(models.Model):
         User,
         models.PROTECT,
         related_name="receipt_payments",
-    )
-    amount = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        validators=[MinValueValidator(0)],
     )
     paid_at = models.DateTimeField(default=timezone.now)
 

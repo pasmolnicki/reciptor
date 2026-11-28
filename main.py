@@ -17,7 +17,15 @@ def save_output(data: ReceiptData, output_format: str, output_file: typing.Optio
     else:
         import json
         if output_format == 'json':
-            print(json.dumps(vars(data), indent=4, ensure_ascii=False))
+            print(json.dumps({
+                "products": data.products,
+                "total": data.total,
+                "store": data.store,
+                "date": data.date.isoformat(),
+                "discount": data.discount,
+                "bonus_discount": data.bonus_discount,
+                "currency": data.currency,
+            }, indent=4, ensure_ascii=False))
         else:
             print(output_data)
 

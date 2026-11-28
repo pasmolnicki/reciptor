@@ -9,6 +9,48 @@ export type ParsedReceipt = {
   total: number;
 };
 
+export type GroupSummary = {
+  id: number;
+  name: string;
+  code: string;
+};
+
+export type UserOverview = {
+  user: {
+    id: number;
+    name: string;
+  };
+  group: (GroupSummary & {
+    members: Array<{ id: number; name: string }>;
+  }) | null;
+  balance: {
+    amount: string | number;
+  };
+  owes_to: Array<{
+    user_id: number;
+    name: string;
+    totals: Array<{
+      amount: string | number;
+      currency: string;
+    }>;
+  }>;
+};
+
+export type ReceiptHistoryItem = {
+  id: number;
+  created_at: string;
+  store_name: string;
+  total: string | number | null;
+  currency: string;
+  status: string;
+  uploaded: boolean;
+  shared: boolean;
+};
+
+export type GroupSearchResult = GroupSummary & {
+  member_count: number;
+};
+
 type DjangoReceiptProduct = {
   product: string;
   cost: number;
@@ -71,6 +113,71 @@ export class AuthApiError extends Error {
   }
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function readApiResponse<T>(response: Response): Promise<T> {
+  let data: { error?: unknown } & T;
+  try {
+    data = (await response.json()) as { error?: unknown } & T;
+  } catch {
+    throw new ApiError("The service returned an invalid response.", response.status);
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      typeof data.error === "string"
+        ? data.error
+        : "The request failed. Please try again.",
+      response.status,
+    );
+  }
+
+  return data;
+}
+
+async function getApiData<T>(endpoint: string): Promise<T> {
+  const response = await fetch(endpoint, { credentials: "same-origin" });
+  return readApiResponse<T>(response);
+}
+
+async function postApiForm<T>(
+  endpoint: string,
+  values: Record<string, string>,
+): Promise<T> {
+  let csrfToken = getCsrfToken();
+  if (!csrfToken) {
+    const csrfResponse = await fetch("/api/csrf/", {
+      credentials: "same-origin",
+    });
+    if (!csrfResponse.ok) {
+      throw new ApiError("Could not initialize this request.");
+    }
+    csrfToken = getCsrfToken();
+  }
+
+  if (!csrfToken) {
+    throw new ApiError("Could not initialize this request.");
+  }
+
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    formData.append(key, value);
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body: formData,
+    credentials: "same-origin",
+    headers: { "X-CSRFToken": csrfToken },
+  });
+  return readApiResponse<T>(response);
+}
+
 async function submitAuthRequest(
   endpoint: string,
   values: Record<string, string>,
@@ -131,8 +238,28 @@ export async function register(
   await submitAuthRequest("/api/register/", { name, email, password });
 }
 
-export async function getUserOverview() {
-  return await fetch('/api/overview/', {method: 'GET'});
+export async function getUserOverview(): Promise<UserOverview> {
+  return getApiData<UserOverview>("/api/overview/");
+}
+
+export async function getUserReceiptsOverview(): Promise<{
+  receipts: ReceiptHistoryItem[];
+}> {
+  return getApiData("/api/receipts/overview/");
+}
+
+export async function searchGroups(
+  search: string,
+): Promise<{ groups: GroupSearchResult[] }> {
+  return getApiData(`/api/groups/?search=${encodeURIComponent(search)}`);
+}
+
+export async function createGroup(name: string): Promise<GroupSummary> {
+  return postApiForm("/api/groups/create/", { name });
+}
+
+export async function joinGroup(identifier: string): Promise<GroupSummary> {
+  return postApiForm("/api/groups/join/", { identifier });
 }
 
 /**
