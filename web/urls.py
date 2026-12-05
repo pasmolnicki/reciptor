@@ -16,7 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from reciptor.views import csrf_token, parse_receipt, get_user_overview, auth, deauth, register_user, get_user_receipts_overview, get_user_receipt_details, get_all_groups, create_group, join_group
+from reciptor.views import \
+    csrf_token, parse_receipt, get_user_overview, auth, deauth, register_user, \
+    get_user_receipts_overview, get_user_receipt_details, save_user_receipt_details, \
+    get_all_groups, create_group, join_group, test_calculate_balances
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -28,7 +31,9 @@ urlpatterns = [
     path('api/deauth/', deauth, name='deauth'),
     path('api/receipts/overview/', get_user_receipts_overview, name='get-user-receipts-overview'),
     path('api/receipts/<int:receipt_id>/', get_user_receipt_details, name='get-user-receipt-detail'),
+    path('api/receipts/<int:receipt_id>/update/', save_user_receipt_details, name='update-user-receipt-detail'),
     path('api/groups/', get_all_groups, name='get-groups'),
     path('api/groups/create/', create_group, name='create-group'),
     path('api/groups/join/', join_group, name='join-group'),
+    path('api/groups/<int:group_id>/update_balances/', test_calculate_balances, name='update-whole-group-balances'),
 ]

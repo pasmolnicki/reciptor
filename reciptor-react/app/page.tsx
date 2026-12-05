@@ -2,8 +2,17 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  Alert,
+  Button,
+  ButtonLink,
+  Card,
+  Input,
+  List,
+  ListItem,
+  PageLayout,
+} from "@/components";
 import {
   ApiError,
   createGroup,
@@ -17,35 +26,11 @@ import type {
   ReceiptHistoryItem,
   UserOverview,
 } from "@/services/mock-receipt-api";
-
-function formatAmount(value: string | number) {
-  const amount = Number(value);
-  return Number.isFinite(amount)
-    ? amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : String(value);
-}
-
-function formatCurrency(value: string | number, currency: string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return `${value} ${currency}`;
-
-  if (!/^[A-Z]{3}$/.test(currency)) {
-    return `${formatAmount(amount)} ${currency}`;
-  }
-
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-  }).format(amount);
-}
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+import {
+  formatAmount,
+  formatCurrency,
+  formatDate,
+} from "@/shared-components/formatting";
 
 function receiptRole(receipt: ReceiptHistoryItem) {
   if (receipt.uploaded && receipt.shared) return "Uploaded / Shared";
@@ -173,8 +158,7 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-full flex-1 bg-zinc-50 px-4 py-8 font-sans dark:bg-black sm:px-6 sm:py-12">
-      <div className="mx-auto w-full max-w-4xl">
+    <PageLayout className="min-h-full px-4 py-8 sm:px-6 sm:py-12">
         <header className="mb-8 flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
@@ -190,38 +174,37 @@ export default function Home() {
             )}
           </div>
           {overview?.group && (
-            <Link
+            <ButtonLink
               href="/upload-receipt"
-              className="shrink-0 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              variant="primary"
+              className="shrink-0"
             >
               Upload receipt
-            </Link>
+            </ButtonLink>
           )}
         </header>
 
         {loadError && (
-          <div
-            className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-            role="alert"
-          >
+          <Alert variant="error" className="mb-6">
             {loadError}{" "}
-            <button
-              type="button"
+            <Button
+              variant="subtle"
+              size="sm"
               onClick={() => setRefreshKey((key) => key + 1)}
-              className="font-medium underline underline-offset-2"
+              className="p-0 underline underline-offset-2"
             >
               Try again
-            </button>
-          </div>
+            </Button>
+          </Alert>
         )}
 
         {isLoading && !overview ? (
-          <section className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-500 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
+          <Card padding="lg" className="text-sm text-zinc-500 dark:text-zinc-400">
             Loading your overview...
-          </section>
+          </Card>
         ) : overview?.group ? (
           <div className="space-y-5">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+            <Card>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -244,60 +227,64 @@ export default function Home() {
                 {overview.group.members.length + 1} group{" "}
                 {overview.group.members.length === 0 ? "member" : "members"}
               </p>
-            </section>
+            </Card>
 
-            <section
-              aria-label="Balance summary"
-              className="grid gap-4 sm:grid-cols-2"
-            >
-              <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+            <section aria-label="Balance summary" className="grid gap-4 sm:grid-cols-2">
+              <Card as="article">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Your total balance
                 </p>
                 <p className="mt-2 text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  {formatAmount(overview.balance.amount)}
+                  {formatCurrency(overview.balance.amount, overview.balance.currency)}
                 </p>
-              </article>
+                <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                  {
+                    overview.group.members.find((member) => member.amount < 0)
+                      ? "You owe money to other group members."
+                      : overview.group.members.find((member) => member.amount > 0)
+                      ? "Other group members owe you money."
+                      : "No one owes you or you owe anyone."
+                  }
+                </p>
+              </Card>
 
-              <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+              <Card as="article">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Owes to group members
+                  Group members
                 </p>
-                <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+                <List className="mt-3">
                   {overview.group.members.map((member) => {
-                    const debt = overview.owes_to.find(
-                      (entry) => entry.user_id === member.id,
-                    );
                     return (
-                      <li
+                      <ListItem
                         key={member.id}
+                        spacing="none"
                         className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                       >
                         <span className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
                           {member.name}
                         </span>
-                        <span className="text-right text-sm text-zinc-600 dark:text-zinc-400">
-                          {debt?.totals.length
-                            ? debt.totals
-                                .map((total) =>
-                                  formatCurrency(total.amount, total.currency),
-                                )
-                                .join(" / ")
+                        <span className={["text-right text-sm",
+                          member.amount == 0 ? "text-zinc-500 dark:text-zinc-400"
+                          : (member.amount < 0) ? "text-red-600 dark:text-red-400"
+                          : "text-green-600 dark:text-green-400"
+                        ].join(" ")}>
+                          {member.amount
+                            ? formatCurrency(member.amount, overview.balance.currency)
                             : "No recorded balance"}
                         </span>
-                      </li>
+                      </ListItem>
                     );
                   })}
                   {overview.group.members.length === 0 && (
-                    <li className="text-sm text-zinc-500 dark:text-zinc-400">
+                    <ListItem spacing="none" className="text-sm text-zinc-500 dark:text-zinc-400">
                       Invite a group member to start sharing receipts.
-                    </li>
+                    </ListItem>
                   )}
-                </ul>
-              </article>
+                </List>
+              </Card>
             </section>
 
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+            <Card>
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
@@ -314,10 +301,11 @@ export default function Home() {
                   No receipts to show yet. Upload one to get started.
                 </p>
               ) : (
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <List>
                   {receipts.map((receipt) => (
-                    <li
+                    <ListItem
                       key={receipt.id}
+                      spacing="none"
                       className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
@@ -335,22 +323,23 @@ export default function Home() {
                             ? "Total pending"
                             : formatCurrency(receipt.total, receipt.currency)}
                         </span>
-                        <Link
-                          href={`/receipts/${receipt.id}`}
-                          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                        <ButtonLink
+                          href={`/edit-receipt/${receipt.id}`}
+                          size="sm"
+                          className="px-3 py-2 text-sm"
                         >
                           Details
-                        </Link>
+                        </ButtonLink>
                       </div>
-                    </li>
+                    </ListItem>
                   ))}
-                </ul>
+                </List>
               )}
-            </section>
+            </Card>
           </div>
         ) : overview ? (
           <section className="grid gap-5 md:grid-cols-2">
-            <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+            <Card as="article">
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
                 Find a group
               </h2>
@@ -360,7 +349,7 @@ export default function Home() {
               <label htmlFor="group-search" className="sr-only">
                 Search groups by name or code
               </label>
-              <input
+              <Input
                 id="group-search"
                 type="search"
                 value={searchTerm}
@@ -372,7 +361,7 @@ export default function Home() {
                   setIsSearching(Boolean(query.trim()));
                 }}
                 placeholder="Enter a group name or code"
-                className="mt-4 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
+                className="mt-4"
               />
               {searchError && (
                 <p className="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">
@@ -385,11 +374,11 @@ export default function Home() {
                 </p>
               )}
               {searchTerm.trim() && !isSearching && !searchError && (
-                <ul className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+                <List className="mt-3">
                   {groups.map((group) => (
-                    <li
+                    <ListItem
                       key={group.id}
-                      className="flex items-center justify-between gap-3 py-3"
+                      className="flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
@@ -400,22 +389,22 @@ export default function Home() {
                           {group.member_count === 1 ? "member" : "members"}
                         </p>
                       </div>
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
                         disabled={isJoining}
                         onClick={() => void handleJoin(group.code)}
-                        className="shrink-0 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+                        className="shrink-0 px-3 py-2"
                       >
                         Join
-                      </button>
-                    </li>
+                      </Button>
+                    </ListItem>
                   ))}
                   {groups.length === 0 && (
-                    <li className="py-3 text-sm text-zinc-500 dark:text-zinc-400">
+                    <ListItem className="text-sm text-zinc-500 dark:text-zinc-400">
                       No matching groups found.
-                    </li>
+                    </ListItem>
                   )}
-                </ul>
+                </List>
               )}
               <form
                 onSubmit={(event) => {
@@ -424,17 +413,18 @@ export default function Home() {
                 }}
                 className="mt-4"
               >
-                <button
+                <Button
                   type="submit"
+                  variant="secondary"
+                  fullWidth
                   disabled={!searchTerm.trim() || isJoining}
-                  className="w-full rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
                 >
                   {isJoining ? "Joining..." : "Join by name or code"}
-                </button>
+                </Button>
               </form>
-            </article>
+            </Card>
 
-            <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-950 sm:p-6">
+            <Card as="article">
               <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
                 Create a group
               </h2>
@@ -445,7 +435,7 @@ export default function Home() {
                 <label htmlFor="group-name" className="sr-only">
                   Group name
                 </label>
-                <input
+                <Input
                   id="group-name"
                   type="text"
                   required
@@ -453,29 +443,24 @@ export default function Home() {
                   value={groupName}
                   onChange={(event) => setGroupName(event.target.value)}
                   placeholder="Give your group a name"
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
                 />
-                <button
+                <Button
                   type="submit"
+                  fullWidth
                   disabled={isCreating || !groupName.trim()}
-                  className="w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
                 >
                   {isCreating ? "Creating group..." : "Create group"}
-                </button>
+                </Button>
               </form>
-            </article>
+            </Card>
 
             {groupActionError && (
-              <p
-                className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 md:col-span-2"
-                role="alert"
-              >
+              <Alert variant="error" className="md:col-span-2">
                 {groupActionError}
-              </p>
+              </Alert>
             )}
           </section>
         ) : null}
-      </div>
-    </main>
+    </PageLayout>
   );
 }

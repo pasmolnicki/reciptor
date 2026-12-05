@@ -21,19 +21,12 @@ export type UserOverview = {
     name: string;
   };
   group: (GroupSummary & {
-    members: Array<{ id: number; name: string }>;
+    members: Array<{ id: number; name: string; amount: number }>;
   }) | null;
   balance: {
-    amount: string | number;
+    amount: number;
+    currency: string;
   };
-  owes_to: Array<{
-    user_id: number;
-    name: string;
-    totals: Array<{
-      amount: string | number;
-      currency: string;
-    }>;
-  }>;
 };
 
 export type ReceiptHistoryItem = {
@@ -47,6 +40,31 @@ export type ReceiptHistoryItem = {
   shared: boolean;
 };
 
+export type ReceiptDraftItem = {
+  id: number | null;
+  name: string;
+  line_total: string;
+  quantity: string;
+  unit_price: string | null;
+  discount: string;
+  user_ids: number[];
+};
+
+export type ReceiptDraft = {
+  id: number;
+  store_name: string;
+  purchase_date: string | null;
+  total_amount: string;
+  subtotal: string;
+  discount: string;
+  payer: number | null;
+  my_id: number;
+  bonus_discount: string;
+  currency: string;
+  group_users: Array<{ id: number; name: string }>;
+  items: ReceiptDraftItem[];
+};
+
 export type GroupSearchResult = GroupSummary & {
   member_count: number;
 };
@@ -57,8 +75,15 @@ type DjangoReceiptProduct = {
 };
 
 type DjangoReceiptResponse = {
+  receipt_id: number;
   products: DjangoReceiptProduct[];
   total: number | null;
+};
+
+type DjangoReceiptDetails = Omit<ReceiptDraft, "items"> & {
+  items: Array<Omit<ReceiptDraftItem, "user_ids"> & {
+    users: Array<{ id: number; name: string }>;
+  }>;
 };
 
 export type ReceiptApiOptions = {
@@ -93,7 +118,7 @@ function getCsrfToken() {
 function normalizeResponse(
   fileName: string,
   response: DjangoReceiptResponse,
-): ParsedReceipt {
+): ParsedReceipt & { receiptId: number } {
   const items = response.products.map((product) => ({
     name: product.product,
     price: product.cost,
@@ -101,6 +126,7 @@ function normalizeResponse(
 
   return {
     fileName,
+    receiptId: response.receipt_id,
     items,
     total: response.total ?? items.reduce((sum, item) => sum + item.price, 0),
   };
@@ -178,6 +204,34 @@ async function postApiForm<T>(
   return readApiResponse<T>(response);
 }
 
+async function postApiJson<T>(endpoint: string, value: unknown): Promise<T> {
+  let csrfToken = getCsrfToken();
+  if (!csrfToken) {
+    const csrfResponse = await fetch("/api/csrf/", {
+      credentials: "same-origin",
+    });
+    if (!csrfResponse.ok) {
+      throw new ApiError("Could not initialize this request.");
+    }
+    csrfToken = getCsrfToken();
+  }
+
+  if (!csrfToken) {
+    throw new ApiError("Could not initialize this request.");
+  }
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body: JSON.stringify(value),
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+  });
+  return readApiResponse<T>(response);
+}
+
 async function submitAuthRequest(
   endpoint: string,
   values: Record<string, string>,
@@ -248,6 +302,26 @@ export async function getUserReceiptsOverview(): Promise<{
   return getApiData("/api/receipts/overview/");
 }
 
+export async function getReceiptDetails(receiptId: number): Promise<ReceiptDraft> {
+  const response = await getApiData<{ receipt: DjangoReceiptDetails }>(
+    `/api/receipts/${receiptId}/`,
+  );
+  return {
+    ...response.receipt,
+    items: response.receipt.items.map(({ users, ...item }) => ({
+      ...item,
+      user_ids: users.map((user) => user.id),
+    })),
+  };
+}
+
+export async function saveReceiptDetails(
+  receiptId: number,
+  receipt: ReceiptDraft,
+): Promise<void> {
+  await postApiJson(`/api/receipts/${receiptId}/update/`, receipt);
+}
+
 export async function searchGroups(
   search: string,
 ): Promise<{ groups: GroupSearchResult[] }> {
@@ -265,8 +339,7 @@ export async function joinGroup(identifier: string): Promise<GroupSummary> {
 /**
  * Sends a receipt to Django's multipart upload endpoint.
  *
- * Django should return:
- * { "products": [{ "product": "...", "cost": 1.23 }], "total": 1.23 }
+ * Django stores the parsed receipt and returns its ID for the edit page.
  */
 export async function parseReceipt(
   file: File,
@@ -275,7 +348,7 @@ export async function parseReceipt(
     csrfEndpoint = "/api/csrf/",
     fetcher = fetch,
   }: ReceiptApiOptions = {},
-): Promise<ParsedReceipt> {
+): Promise<ParsedReceipt & { receiptId: number }> {
   const formData = new FormData();
   formData.append("receipt", file, file.name);
 
@@ -314,6 +387,9 @@ export async function parseReceipt(
   }
 
   if (!Array.isArray(data.products)) {
+    throw new ReceiptApiError("The receipt service returned an invalid response.");
+  }
+  if (!Number.isInteger(data.receipt_id)) {
     throw new ReceiptApiError("The receipt service returned an invalid response.");
   }
 

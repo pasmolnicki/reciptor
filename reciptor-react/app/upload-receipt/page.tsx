@@ -2,12 +2,13 @@
 
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Button, Card, PageLayout, Text } from "@/components";
 import {
   parseReceipt,
   ReceiptApiError,
 } from "@/services/mock-receipt-api";
-import type { ParsedReceipt } from "@/services/mock-receipt-api";
-import Table from "@/components/Table";
+import ReceiptDropzone from "./components/ReceiptDropzone";
 
 const acceptedFileTypes = ".pdf,.png";
 const acceptedMimeTypes = ["application/pdf", "image/png"];
@@ -15,9 +16,9 @@ const acceptedExtensions = [".pdf", ".png"];
 const maxFileSize = 10 * 1024 * 1024;
 
 export default function UploadReceipt() {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [receipt, setReceipt] = useState<ParsedReceipt | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isParsing, setIsParsing] = useState(false);
 
@@ -41,7 +42,6 @@ export default function UploadReceipt() {
     }
 
     setSelectedFile(file);
-    setReceipt(null);
     setError(null);
   }
 
@@ -66,7 +66,8 @@ export default function UploadReceipt() {
     setIsParsing(true);
 
     try {
-      setReceipt(await parseReceipt(selectedFile));
+      const receipt = await parseReceipt(selectedFile);
+      router.push(`/edit-receipt/${receipt.receiptId}`);
     } catch (error) {
       setError(
         error instanceof ReceiptApiError
@@ -79,67 +80,50 @@ export default function UploadReceipt() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-12 font-sans dark:bg-black">
-      <div className="w-full max-w-xl">
-        <div className="mb-8 text-center">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+    <PageLayout
+      size="medium"
+      centered
+      className="px-6 py-12"
+    >
+        <header className="mb-8 text-center">
+          <Text variant="eyebrow" className="mb-3">
             Reciptor
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          </Text>
+          <Text as="h1" variant="heading">
             Upload a receipt
-          </h1>
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+          </Text>
+          <Text variant="muted" className="mt-3">
             We&apos;ll read the receipt and list each product with its price.
-          </p>
-        </div>
+          </Text>
+        </header>
 
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
-      >
-        <label
-          htmlFor="receipt-file"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={handleDrop}
-          className="flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-zinc-300 px-6 py-10 text-center transition-colors hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
-        >
-          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-xl dark:bg-zinc-900">
-            ↑
-          </span>
-          <span className="font-medium text-zinc-900 dark:text-zinc-100">
-            {selectedFile ? selectedFile.name : "Choose a receipt to upload"}
-          </span>
-          <span className="mt-2 text-sm text-zinc-500">
-            Drop it here or click to browse
-          </span>
-          <span className="mt-4 text-xs text-zinc-400">PDF or PNG, up to 10 MB</span>
-          <input
-            ref={fileInputRef}
-            id="receipt-file"
-            type="file"
+      <form onSubmit={handleSubmit}>
+        <Card padding="lg">
+          <ReceiptDropzone
+            fileInputRef={fileInputRef}
+            selectedFile={selectedFile}
             accept={acceptedFileTypes}
             onChange={handleFileChange}
-            className="sr-only"
+            onDrop={handleDrop}
           />
-        </label>
 
-        {error && (
-          <p className="mt-4 text-sm text-red-600 dark:text-red-400" role="alert">
-            {error}
-          </p>
-        )}
+          {error && (
+            <Alert variant="error" className="mt-4 border-0 bg-transparent p-0 dark:bg-transparent">
+              {error}
+            </Alert>
+          )}
 
-        <button
-          type="submit"
-          disabled={isParsing}
-          className="mt-6 w-full rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          {isParsing ? "Reading receipt..." : "Parse receipt"}
-        </button>
+          <Button
+            type="submit"
+            fullWidth
+            size="lg"
+            disabled={isParsing}
+            className="mt-6"
+          >
+            {isParsing ? "Reading receipt..." : "Parse receipt"}
+          </Button>
+        </Card>
       </form>
-
-      {receipt && <Table receipt={receipt} />}
-      </div>
-    </main>
+    </PageLayout>
   );
 }

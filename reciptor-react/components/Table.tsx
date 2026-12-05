@@ -1,21 +1,17 @@
 import type { ParsedReceipt } from "@/services/mock-receipt-api";
+import { Card, List, ListItem } from "@/components";
+import { formatCurrency } from "@/shared-components/formatting";
 
 interface TableProps {
     receipt: ParsedReceipt;
 };
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("pl-PL", {
-    style: "currency",
-    currency: "PLN",
-  }).format(price);
-}
-
 export default function Table({receipt} : TableProps) {
     return (
-        <section
+        <Card
           aria-live="polite"
-          className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950"
+          padding="lg"
+          className="mt-6"
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
@@ -28,23 +24,24 @@ export default function Table({receipt} : TableProps) {
               Parsed
             </span>
           </div>
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <List>
             {receipt.items.map((item) => (
-              <li
+              <ListItem
                 key={`${item.name}-${item.price}`}
+                spacing="none"
                 className="flex justify-between gap-4 py-3 text-sm"
               >
                 <span className="text-zinc-700 dark:text-zinc-300">{item.name}</span>
                 <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                  {formatPrice(item.price)}
+                  {formatCurrency(item.price, "PLN", "pl-PL")}
                 </span>
-              </li>
+              </ListItem>
             ))}
-          </ul>
+          </List>
           <div className="mt-3 flex justify-between border-t border-zinc-200 pt-4 text-sm font-semibold dark:border-zinc-800">
             <span>Total</span>
-            <span>{formatPrice(receipt.total)}</span>
+            <span>{formatCurrency(receipt.total, "PLN", "pl-PL")}</span>
           </div>
-        </section>
+        </Card>
     )
 }

@@ -102,6 +102,12 @@ class Receipt(models.Model):
         default=Decimal("0"),
         validators=[MinValueValidator(0)],
     )
+    bonus_discount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0"),
+        validators=[MinValueValidator(0)],
+    )
     total = models.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -178,7 +184,7 @@ class ReceiptPayment(models.Model):
     paid_at = models.DateTimeField(default=timezone.now)
 
     def __str__(self) -> str:
-        return f"{self.payer} paid {self.amount}"
+        return f"{self.payer} paid {self.receipt.total} for receipt {self.receipt.pk}"
 
 
 class ReceiptItemShare(models.Model):
@@ -227,7 +233,44 @@ class Balance(models.Model):
         decimal_places=2,
         default=Decimal("0"),
     )
+    currency = models.CharField(max_length=3, default="PLN")
+    user_relation = models.ManyToManyField(
+        User,
+        through="BalanceOwesTo",
+        related_name="related_balances",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self) -> str:
         return f"{self.user}: {self.total_balance}"
+
+class BalanceOwesTo(models.Model):
+    balance = models.ForeignKey(
+        Balance,
+        models.CASCADE,
+        related_name="owes_to_details",
+    )
+    user_context = models.ForeignKey(
+        User,
+        models.PROTECT,
+        related_name="owed_by_details",
+    )
+
+    # If the amount is negative, it means the user owes money to ther `user_context`.
+    # If it's positive, it means the `user_context` owes money to the user.
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0"),
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("balance", "user_context"),
+                name="unique_balance_owes_to_user",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.balance.user} owes {self.amount} to {self.owes_to_user}"

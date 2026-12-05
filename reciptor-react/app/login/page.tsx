@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Alert, Button, Card, Input, PageLayout, Text } from "@/components";
 import {
   AuthApiError,
   login,
@@ -56,7 +57,7 @@ export default function Login() {
     setIsSubmitting(true);
     try {
       await login(email, password);
-      router.push("/upload-receipt");
+      router.push("/");
     } catch (submitError) {
       setError(
         submitError instanceof AuthApiError
@@ -77,51 +78,52 @@ export default function Login() {
   const isRegistering = mode === "register";
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 px-6 py-12 font-sans dark:bg-black">
-      <div className="w-full max-w-md">
+    <PageLayout size="narrow" centered className="px-6 py-12">
         <header className="mb-8 text-center">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+          <Text variant="eyebrow" className="mb-3">
             Reciptor
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          </Text>
+          <Text as="h1" variant="heading">
             {isRegistering ? "Create your account" : "Welcome back"}
-          </h1>
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+          </Text>
+          <Text variant="muted" className="mt-3">
             {isRegistering
               ? "Sign up to start organizing your receipts."
               : "Sign in to continue to your receipts."}
-          </p>
+          </Text>
         </header>
 
-        <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
+        <Card padding="lg">
           <div
             aria-label="Account options"
             className="mb-6 grid grid-cols-2 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900"
           >
-            <button
-              type="button"
+            <Button
+              variant="subtle"
+              size="sm"
               onClick={() => changeMode("login")}
               aria-pressed={!isRegistering}
-              className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              className={`px-3 py-2 text-sm ${
                 !isRegistering
                   ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-50"
                   : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               }`}
             >
               Sign in
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="subtle"
+              size="sm"
               onClick={() => changeMode("register")}
               aria-pressed={isRegistering}
-              className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+              className={`px-3 py-2 text-sm ${
                 isRegistering
                   ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-50"
                   : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               }`}
             >
               Create account
-            </button>
+            </Button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -133,14 +135,13 @@ export default function Login() {
                 >
                   Name
                 </label>
-                <input
+                <Input
                   id="name"
                   name="name"
                   type="text"
                   autoComplete="name"
                   required
                   maxLength={150}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
                 />
               </div>
             )}
@@ -152,13 +153,12 @@ export default function Login() {
               >
                 Email
               </label>
-              <input
+              <Input
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="email"
                 required
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
               />
             </div>
 
@@ -169,14 +169,13 @@ export default function Login() {
               >
                 Password
               </label>
-              <input
+              <Input
                 id="password"
                 name="password"
                 type="password"
                 autoComplete={isRegistering ? "new-password" : "current-password"}
                 required
                 minLength={isRegistering ? 8 : undefined}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
               />
             </div>
 
@@ -188,36 +187,33 @@ export default function Login() {
                 >
                   Confirm password
                 </label>
-                <input
+                <Input
                   id="confirmPassword"
                   name="confirmPassword"
                   type="password"
                   autoComplete="new-password"
                   required
                   minLength={8}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-500 dark:focus:ring-zinc-800"
                 />
               </div>
             )}
 
             {error && (
-              <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              <Alert variant="error" className="border-0 bg-transparent p-0 dark:bg-transparent">
                 {error}
-              </p>
+              </Alert>
             )}
             {message && (
-              <p
-                className="text-sm text-green-700 dark:text-green-400"
-                role="status"
-              >
+              <Alert variant="success" className="border-0 bg-transparent p-0 dark:bg-transparent">
                 {message}
-              </p>
+              </Alert>
             )}
 
-            <button
+            <Button
               type="submit"
+              fullWidth
+              size="lg"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
             >
               {isSubmitting
                 ? isRegistering
@@ -226,10 +222,9 @@ export default function Login() {
                 : isRegistering
                   ? "Create account"
                   : "Sign in"}
-            </button>
+            </Button>
           </form>
-        </section>
-      </div>
-    </main>
+        </Card>
+    </PageLayout>
   );
 }
